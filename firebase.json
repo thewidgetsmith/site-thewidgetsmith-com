@@ -1,0 +1,8 @@
+{
+	"hosting": {
+		"public": "public",
+		"site": "thewidgetsmith-com",
+		"ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+		"rewrites": []
+	}
+}
