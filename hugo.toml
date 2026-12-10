@@ -1,0 +1,207 @@
+baseURL = 'https://www.thewidgetsmith.com/'
+title = 'The Widgetsmith'
+copyright = '© The Widgetsmith'
+theme = 'paper-mod'
+
+defaultContentLanguage = 'en'
+defaultContentLanguageInSubdir = false
+
+enableInlineShortcodes = true
+enableRobotsTXT = true
+buildDrafts = false
+buildFuture = false
+buildExpired = false
+enableEmoji = true
+pygmentsUseClasses = true
+mainSections = ['posts']
+
+[minify]
+  disableXML = false
+  minifyOutput = true
+
+[pagination]
+  disableAliases = false
+  pagerSize = 10
+
+# Taxonomy keys are shared by every language so front matter always uses
+# `categories:`, `tags:` and `series:`. Only the menu labels are translated.
+[taxonomies]
+  category = 'categories'
+  tag = 'tags'
+  series = 'series'
+
+[outputs]
+  home = ['HTML', 'RSS', 'JSON']
+
+# --------------------------------------------------------------------------
+# Languages
+# --------------------------------------------------------------------------
+
+[languages.en]
+  label = 'English'
+  weight = 1
+  title = 'The Widgetsmith'
+
+  [languages.en.params]
+    description = 'Personal projects and lessons learned by The Widgetsmith'
+
+    [languages.en.params.homeInfoParams]
+      Title = 'The Widgetsmith'
+      Content = 'Documenting my personal projects and the things I learn along the way.'
+
+  [[languages.en.menu.main]]
+    name = 'Home'
+    pageRef = '/'
+    weight = 1
+
+  [[languages.en.menu.main]]
+    name = 'About'
+    pageRef = '/about'
+    weight = 2
+
+  [[languages.en.menu.main]]
+    name = 'Projects'
+    pageRef = '/projects'
+    weight = 3
+
+  [[languages.en.menu.main]]
+    name = 'Archive'
+    pageRef = '/archives'
+    weight = 4
+
+  [[languages.en.menu.main]]
+    name = 'Tags'
+    pageRef = '/tags'
+    weight = 5
+
+  [[languages.en.menu.main]]
+    name = 'Categories'
+    pageRef = '/categories'
+    weight = 6
+
+  [[languages.en.menu.main]]
+    name = 'Search'
+    pageRef = '/search'
+    weight = 7
+
+[languages.es]
+  label = 'Español'
+  weight = 2
+  title = 'The Widgetsmith'
+
+  [languages.es.params]
+    description = 'Proyectos personales y lecciones aprendidas por The Widgetsmith'
+
+    [languages.es.params.homeInfoParams]
+      Title = 'The Widgetsmith'
+      Content = 'Documentando mis proyectos personales y lo que aprendo en el camino.'
+
+  [[languages.es.menu.main]]
+    name = 'Inicio'
+    pageRef = '/'
+    weight = 1
+
+  [[languages.es.menu.main]]
+    name = 'Acerca de'
+    pageRef = '/about'
+    weight = 2
+
+  [[languages.es.menu.main]]
+    name = 'Proyectos'
+    pageRef = '/projects'
+    weight = 3
+
+  [[languages.es.menu.main]]
+    name = 'Archivo'
+    pageRef = '/archives'
+    weight = 4
+
+  [[languages.es.menu.main]]
+    name = 'Etiquetas'
+    pageRef = '/tags'
+    weight = 5
+
+  [[languages.es.menu.main]]
+    name = 'Categorías'
+    pageRef = '/categories'
+    weight = 6
+
+  [[languages.es.menu.main]]
+    name = 'Buscar'
+    pageRef = '/search'
+    weight = 7
+
+# --------------------------------------------------------------------------
+# PaperMod parameters (shared by all languages)
+# --------------------------------------------------------------------------
+
+[params]
+  env = 'production'
+  author = 'The Widgetsmith'
+
+  defaultTheme = 'auto'
+  ShowShareButtons = true
+  ShowReadingTime = true
+  ShowPostNavLinks = true
+  ShowBreadCrumbs = true
+  ShowCodeCopyButtons = true
+  ShowRssButtonInSectionTermList = true
+  ShowAllPagesInArchive = true
+  ShowPageNums = true
+  ShowToc = true
+  comments = true
+
+  # TODO: add a default social share image to static/ and list it here.
+  # images = ['site-card.png']
+
+  [params.profileMode]
+    enabled = false
+
+  [[params.socialIcons]]
+    name = 'github'
+    title = 'The Widgetsmith on GitHub'
+    url = 'https://github.com/thewidgetsmith'
+
+  # TODO: set the real profile URLs, then uncomment.
+  # [[params.socialIcons]]
+  #   name = 'linkedin'
+  #   title = 'The Widgetsmith on LinkedIn'
+  #   url = 'https://www.linkedin.com/in/YOUR-PROFILE/'
+
+  # [[params.socialIcons]]
+  #   name = 'youtube'
+  #   title = 'The Widgetsmith on YouTube'
+  #   url = 'https://www.youtube.com/@YOUR-HANDLE'
+
+  [[params.socialIcons]]
+    name = 'rss'
+    title = 'RSS'
+    url = '/index.xml'
+
+  [params.assets]
+    disableHLJS = false
+    # TODO: add these files to static/ and uncomment.
+    # favicon = 'favicon.ico'
+    # favicon16x16 = 'favicon-16x16.png'
+    # favicon32x32 = 'favicon-32x32.png'
+    # apple_touch_icon = 'apple-touch-icon.png'
+
+  [params.fuseOpts]
+    isCaseSensitive = false
+    shouldSort = true
+    location = 0
+    distance = 1000
+    threshold = 0.4
+    minMatchCharLength = 0
+    keys = ['title', 'permalink', 'summary', 'content']
+
+[markup.goldmark.renderer]
+  unsafe = true
+
+[markup.highlight]
+  noClasses = false
+  anchorLineNos = false
+  codeFences = true
+  guessSyntax = true
+  lineNos = false
+  style = 'monokai'

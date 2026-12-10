@@ -1,0 +1,190 @@
+{{- define "main" }}
+
+<header class="page-header">
+	<h1>{{ .Title }}</h1>
+	{{- if .Description }}
+	<div class="post-description">{{ .Description }}</div>
+	{{- end }}
+</header>
+
+{{- if .Content }}
+<div class="post-content">{{- .Content }}</div>
+{{- end }}
+
+<style>
+	.projects-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		gap: 2rem;
+		margin-top: 2rem;
+	}
+
+	.project-card {
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		padding: 0;
+		background: var(--entry);
+		transition:
+			transform 0.2s,
+			box-shadow 0.2s;
+		overflow: hidden;
+	}
+
+	.project-card:hover {
+		transform: translateY(-4px);
+		box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+	}
+
+	.project-cover {
+		width: 100%;
+		height: 200px;
+		object-fit: cover;
+		display: block;
+	}
+
+	.project-content {
+		padding: 1.5rem;
+	}
+
+	.project-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: start;
+		margin-bottom: 1rem;
+	}
+
+	.project-title {
+		font-size: 1.5rem;
+		font-weight: 600;
+		margin: 0;
+		color: var(--primary);
+	}
+
+	.project-status {
+		display: inline-block;
+		padding: 0.25rem 0.75rem;
+		border-radius: 4px;
+		font-size: 0.85rem;
+		font-weight: 500;
+		white-space: nowrap;
+	}
+
+	.status-published {
+		background-color: #10b981;
+		color: white;
+	}
+
+	.status-development {
+		background-color: #3b82f6;
+		color: white;
+	}
+
+	.status-beta {
+		background-color: #f59e0b;
+		color: white;
+	}
+
+	.status-ongoing {
+		background-color: #8b5cf6;
+		color: white;
+	}
+
+	.status-archived {
+		background-color: #6b7280;
+		color: white;
+	}
+
+	.project-description {
+		color: var(--secondary);
+		margin-bottom: 1rem;
+		line-height: 1.6;
+	}
+
+	.project-tech {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-bottom: 1rem;
+	}
+
+	.tech-tag {
+		font-size: 0.8rem;
+		padding: 0.25rem 0.5rem;
+		background-color: var(--code-bg);
+		border-radius: 4px;
+		color: var(--secondary);
+	}
+
+	.project-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		color: var(--primary);
+		text-decoration: none;
+		font-weight: 500;
+		transition: color 0.2s;
+	}
+
+	.project-link:hover {
+		color: var(--tertiary);
+	}
+
+	.project-link svg {
+		width: 16px;
+		height: 16px;
+	}
+</style>
+
+<div class="projects-grid">
+	{{- $projects := index hugo.Data .Page.Lang "projects" }}
+	{{- range $projects }}
+	<div class="project-card">
+		{{- if .image }}
+		<img src="{{ .image }}" alt="{{ .name }} cover" class="project-cover" />
+		{{- end }}
+
+		<div class="project-content">
+			<div class="project-header">
+				<h3 class="project-title">{{ .name }}</h3>
+				<span class="project-status status-{{ .status }}"
+					>{{ i18n (printf "project_status_%s" .status) | default (.status | title) }}</span
+				>
+			</div>
+
+			<p class="project-description">{{ .description }}</p>
+
+			{{- if .tech }}
+			<div class="project-tech">
+				{{- range .tech }}
+				<span class="tech-tag">{{ . }}</span>
+				{{- end }}
+			</div>
+			{{- end }} {{- if .url }}
+			<a
+				href="{{ .url }}"
+				class="project-link"
+				target="_blank"
+				rel="noopener noreferrer"
+			>
+				<span>{{ i18n "visit_project" | default "Visit Project" }}</span>
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					fill="none"
+					viewBox="0 0 24 24"
+					stroke="currentColor"
+				>
+					<path
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="2"
+						d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+					/>
+				</svg>
+			</a>
+			{{- end }}
+		</div>
+	</div>
+	{{- end }}
+</div>
+
+{{- end }}{{/* end main */}}

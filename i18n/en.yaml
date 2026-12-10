@@ -1,0 +1,13 @@
+# Site-specific UI strings. PaperMod's own strings come from themes/paper-mod/i18n/.
+- id: visit_project
+  translation: "Visit Project"
+- id: project_status_published
+  translation: "Published"
+- id: project_status_development
+  translation: "In Development"
+- id: project_status_beta
+  translation: "Beta"
+- id: project_status_ongoing
+  translation: "Ongoing"
+- id: project_status_archived
+  translation: "Archived"

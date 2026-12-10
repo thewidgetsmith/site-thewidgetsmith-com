@@ -1,0 +1,290 @@
+#!/usr/bin/env bash
+#
+# site: manage the Distrobox build container for www.thewidgetsmith.com and
+# run Hugo inside it, so Go and Hugo never need to be installed on the host.
+#
+# Run `./site help` for usage. Every command works from the host or from a
+# shell inside the container; on the host the script re-runs itself in the box.
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$ROOT_DIR/$(basename "${BASH_SOURCE[0]}")"
+VERSION_FILE="$ROOT_DIR/.hugo-version"
+
+BOX_NAME="${WIDGETSMITH_BOX:-thewidgetsmith-hugo}"
+BOX_IMAGE="${WIDGETSMITH_BOX_IMAGE:-docker.io/library/ubuntu:26.04}"
+BOX_PACKAGES="ca-certificates curl git tar"
+
+SERVER_BIND="${HUGO_BIND:-127.0.0.1}"
+SERVER_PORT="${HUGO_PORT:-1313}"
+
+# --------------------------------------------------------------------------
+# Helpers
+# --------------------------------------------------------------------------
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*" >&2; }
+die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+pinned_version() {
+  [[ -f "$VERSION_FILE" ]] || die "missing $VERSION_FILE"
+  tr -d '[:space:]v' < "$VERSION_FILE"
+}
+
+in_box() {
+  [[ "${CONTAINER_ID:-}" == "$BOX_NAME" ]] && return 0
+  [[ -f /run/.containerenv ]] && grep -q "name=\"$BOX_NAME\"" /run/.containerenv
+}
+
+box_exists() {
+  command -v podman >/dev/null 2>&1 && podman container exists "$BOX_NAME" && return 0
+  distrobox list --no-color 2>/dev/null | awk -F'|' '{gsub(/ /,"",$2); print $2}' | grep -qx "$BOX_NAME"
+}
+
+require_box() {
+  box_exists || die "container '$BOX_NAME' does not exist; run './site setup' first"
+}
+
+# Re-run this script inside the container with the same arguments.
+in_container() {
+  if in_box; then
+    "$SELF" "$@"
+  else
+    command -v distrobox >/dev/null 2>&1 || die "distrobox is not installed on the host"
+    require_box
+    distrobox enter --name "$BOX_NAME" -- bash -c 'cd "$1" && shift && exec "$@"' _ "$ROOT_DIR" "$SELF" "$@"
+  fi
+}
+
+# Run hugo from the project root, inside the container.
+hugo_run() {
+  if in_box; then
+    command -v hugo >/dev/null 2>&1 || die "hugo is not installed in '$BOX_NAME'; run './site install-hugo'"
+    cd "$ROOT_DIR"
+    hugo "$@"
+  else
+    in_container hugo "$@"
+  fi
+}
+
+ensure_theme() {
+  if [[ ! -f "$ROOT_DIR/themes/paper-mod/theme.toml" ]]; then
+    log "Theme submodule missing; initialising it"
+    git -C "$ROOT_DIR" submodule update --init --recursive
+  fi
+}
+
+# --------------------------------------------------------------------------
+# Container lifecycle
+# --------------------------------------------------------------------------
+
+cmd_setup() {
+  if in_box; then
+    die "'setup' must be run on the host, not inside the container"
+  fi
+  command -v distrobox >/dev/null 2>&1 || die "distrobox is not installed on the host"
+
+  if box_exists; then
+    log "Container '$BOX_NAME' already exists"
+  else
+    log "Creating container '$BOX_NAME' from $BOX_IMAGE"
+    distrobox create \
+      --yes \
+      --no-entry \
+      --name "$BOX_NAME" \
+      --image "$BOX_IMAGE" \
+      --additional-packages "$BOX_PACKAGES"
+  fi
+
+  ensure_theme
+  in_container _install-hugo "$(pinned_version)"
+  log "Ready. Try './site server' and open http://localhost:$SERVER_PORT/"
+}
+
+cmd_destroy() {
+  in_box && die "'destroy' must be run on the host"
+  if box_exists; then
+    log "Removing container '$BOX_NAME'"
+    distrobox stop --yes "$BOX_NAME" >/dev/null 2>&1 || true
+    distrobox rm --force "$BOX_NAME"
+  else
+    log "Container '$BOX_NAME' does not exist; nothing to do"
+  fi
+}
+
+cmd_status() {
+  printf 'Container:     %s\n' "$BOX_NAME"
+  printf 'Image:         %s\n' "$BOX_IMAGE"
+  printf 'Pinned Hugo:   %s\n' "$(pinned_version)"
+  if in_box; then
+    printf 'Installed:     %s\n' "$(hugo version 2>/dev/null || echo 'not installed')"
+  elif box_exists; then
+    printf 'State:         %s\n' "$(podman inspect -f '{{.State.Status}}' "$BOX_NAME" 2>/dev/null || echo unknown)"
+    printf 'Installed:     %s\n' "$(distrobox enter --name "$BOX_NAME" -- bash -c 'hugo version 2>/dev/null || echo "not installed"')"
+  else
+    printf 'State:         not created (run ./site setup)\n'
+  fi
+}
+
+cmd_shell() {
+  in_box && die "already inside '$BOX_NAME'"
+  require_box
+  cd "$ROOT_DIR"
+  exec distrobox enter --name "$BOX_NAME"
+}
+
+# --------------------------------------------------------------------------
+# Hugo installation (runs inside the container)
+# --------------------------------------------------------------------------
+
+cmd_install_hugo() {
+  local version="${1:-$(pinned_version)}"
+  version="${version#v}"
+  if ! in_box; then
+    in_container _install-hugo "$version"
+    return
+  fi
+  _install_hugo "$version"
+}
+
+_install_hugo() {
+  local version="$1" arch tarball sums url tmp
+  in_box || die "_install-hugo must run inside the container"
+
+  if command -v hugo >/dev/null 2>&1 && hugo version | grep -q "v${version}-"; then
+    log "Hugo extended v$version already installed"
+    return
+  fi
+
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    aarch64 | arm64) arch=arm64 ;;
+    *) die "unsupported architecture: $(uname -m)" ;;
+  esac
+
+  tarball="hugo_extended_${version}_linux-${arch}.tar.gz"
+  sums="hugo_${version}_checksums.txt"
+  url="https://github.com/gohugoio/hugo/releases/download/v${version}"
+  tmp="$(mktemp -d)"
+  # shellcheck disable=SC2064  # expand $tmp now; it is local to this function
+  trap "rm -rf '$tmp'" EXIT
+
+  log "Downloading Hugo extended v$version ($arch)"
+  curl -fsSL -o "$tmp/$tarball" "$url/$tarball"
+  curl -fsSL -o "$tmp/$sums" "$url/$sums"
+
+  log "Verifying checksum"
+  (cd "$tmp" && grep " ${tarball}\$" "$sums" | sha256sum --check --status) \
+    || die "checksum verification failed for $tarball"
+
+  tar -xzf "$tmp/$tarball" -C "$tmp" hugo
+  sudo install -m 0755 "$tmp/hugo" /usr/local/bin/hugo
+  log "Installed: $(hugo version)"
+}
+
+cmd_upgrade_hugo() {
+  local version="${1:-}"
+  [[ -n "$version" ]] || die "usage: ./site upgrade-hugo <version>   (e.g. 0.172.0)"
+  version="${version#v}"
+  printf '%s\n' "$version" > "$VERSION_FILE"
+  log "Pinned Hugo to v$version in .hugo-version"
+  cmd_install_hugo "$version"
+}
+
+# --------------------------------------------------------------------------
+# Site commands
+# --------------------------------------------------------------------------
+
+cmd_server() {
+  ensure_theme
+  hugo_run server \
+    --buildDrafts \
+    --buildFuture \
+    --navigateToChanged \
+    --bind "$SERVER_BIND" \
+    --port "$SERVER_PORT" \
+    "$@"
+}
+
+# Same flags the GitHub Actions deploy workflow uses.
+cmd_build() {
+  ensure_theme
+  hugo_run --gc --minify --environment prod "$@"
+}
+
+# Production build into a throwaway directory with warnings surfaced.
+cmd_check() {
+  ensure_theme
+  local out=".tmp/check-public"
+  rm -rf "${ROOT_DIR:?}/$out"
+  hugo_run --gc --minify --environment prod \
+    --destination "$out" \
+    --printI18nWarnings \
+    --printPathWarnings \
+    "$@"
+  rm -rf "${ROOT_DIR:?}/$out"
+  log "Production build check passed"
+}
+
+cmd_new() {
+  local path="${1:-}"
+  [[ -n "$path" ]] || die "usage: ./site new posts/YYYY-MM-DD-title.md   (add .es.md for Spanish)"
+  shift
+  hugo_run new content "$path" "$@"
+}
+
+cmd_clean() {
+  log "Removing build output and caches"
+  rm -rf "$ROOT_DIR/public" "$ROOT_DIR/resources" "$ROOT_DIR/.tmp" "$ROOT_DIR/.hugo_build.lock"
+}
+
+usage() {
+  cat <<EOF
+Usage: ./site <command> [args]
+
+Container
+  setup                 Create the '$BOX_NAME' Distrobox and install the pinned Hugo
+  status                Show container state and installed Hugo version
+  shell                 Open an interactive shell in the container
+  install-hugo [ver]    (Re)install Hugo extended (defaults to .hugo-version)
+  upgrade-hugo <ver>    Pin a new Hugo version in .hugo-version and install it
+  destroy               Remove the container
+
+Site
+  server [args]         Live-reload dev server with drafts on http://localhost:$SERVER_PORT/
+  build [args]          Production build into public/ (same flags as CI)
+  check [args]          Production build to a temp dir, printing i18n/path warnings
+  new <path>            Create content from an archetype, e.g. posts/2026-12-08-hello.md
+  hugo [args]           Run any hugo command inside the container
+  clean                 Delete public/, resources/ and build locks
+
+Environment overrides
+  WIDGETSMITH_BOX        container name   (default: thewidgetsmith-hugo)
+  WIDGETSMITH_BOX_IMAGE  base image       (default: docker.io/library/ubuntu:26.04)
+  HUGO_BIND / HUGO_PORT  dev server bind  (default: 127.0.0.1:1313)
+EOF
+}
+
+main() {
+  local cmd="${1:-help}"
+  [[ $# -gt 0 ]] && shift
+  case "$cmd" in
+    setup) cmd_setup "$@" ;;
+    status) cmd_status "$@" ;;
+    shell | enter) cmd_shell "$@" ;;
+    install-hugo) cmd_install_hugo "$@" ;;
+    _install-hugo) _install_hugo "$@" ;;
+    upgrade-hugo) cmd_upgrade_hugo "$@" ;;
+    destroy) cmd_destroy "$@" ;;
+    server | serve) cmd_server "$@" ;;
+    build) cmd_build "$@" ;;
+    check) cmd_check "$@" ;;
+    new) cmd_new "$@" ;;
+    hugo) hugo_run "$@" ;;
+    clean) cmd_clean "$@" ;;
+    help | -h | --help) usage ;;
+    *) usage >&2; die "unknown command: $cmd" ;;
+  esac
+}
+
+main "$@"

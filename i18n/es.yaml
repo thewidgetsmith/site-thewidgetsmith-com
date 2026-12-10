@@ -1,0 +1,13 @@
+# Cadenas de interfaz propias del sitio. Las de PaperMod están en themes/paper-mod/i18n/.
+- id: visit_project
+  translation: "Ver proyecto"
+- id: project_status_published
+  translation: "Publicado"
+- id: project_status_development
+  translation: "En desarrollo"
+- id: project_status_beta
+  translation: "Beta"
+- id: project_status_ongoing
+  translation: "En curso"
+- id: project_status_archived
+  translation: "Archivado"

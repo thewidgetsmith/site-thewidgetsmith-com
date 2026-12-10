@@ -1,0 +1,27 @@
+# Projects shown on /projects/. Keep this file in sync with data/es/projects.yml.
+#
+# Fields:
+#   name         Project name (translate in the Spanish file)
+#   description  One or two sentences (translate in the Spanish file)
+#   status       published | development | beta | ongoing | archived
+#   tech         List of technologies (not translated)
+#   image        Optional cover image under static/, e.g. /images/projects/my-project.png
+#   url          Optional link to the project, repo, or its first post
+#
+# TODO: fill in the details below, then uncomment each entry.
+
+# - name: Project Obsidian
+#   description: TODO
+#   status: development
+#   tech:
+#     - TODO
+#   image: /images/projects/project-obsidian.png
+#   url: https://github.com/thewidgetsmith
+
+# - name: Local AI Assistant
+#   description: TODO
+#   status: ongoing
+#   tech:
+#     - TODO
+#   image: /images/projects/local-ai-assistant.png
+#   url: https://github.com/thewidgetsmith
